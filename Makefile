@@ -35,8 +35,9 @@ deploy: build install-man install-completion
 	# in-kernel code-signing state stays valid.
 	-launchctl bootout "gui/$$(id -u)/com.goback.daemon" 2>/dev/null
 	cp $(BINARY) /usr/local/bin/
-	@mkdir -p "$(DAEMON_APP)/Contents/MacOS"
+	@mkdir -p "$(DAEMON_APP)/Contents/MacOS" "$(DAEMON_APP)/Contents/Resources"
 	cp $(BINARY) "$(DAEMON_APP)/Contents/MacOS/GobackDaemon"
+	@if [ -f assets/AppIcon.icns ]; then cp assets/AppIcon.icns "$(DAEMON_APP)/Contents/Resources/AppIcon.icns"; fi
 	@if security find-identity -v -p codesigning 2>/dev/null | grep -q "$(SIGN_IDENTITY)"; then \
 		codesign --force --sign "$(SIGN_IDENTITY)" --identifier com.msjurset.goback --options runtime /usr/local/bin/$(BINARY); \
 		codesign --force --deep --sign "$(SIGN_IDENTITY)" --options runtime "$(DAEMON_APP)"; \
