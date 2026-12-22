@@ -28,19 +28,23 @@ release: clean test
 		cd dist && zip $(BINARY)-$(VERSION)-windows-amd64.zip $(BINARY).exe goback.1 && rm $(BINARY).exe
 	rm dist/goback.1
 
+DAEMON_APP := $(HOME)/Library/Application Support/goback/GobackDaemon.app
+
 deploy: build install-man install-completion
-	# Unload the daemon BEFORE overwriting the binary. Copying over a
-	# running ad-hoc-signed executable on Apple Silicon invalidates the
-	# in-kernel code-signing state and subsequent launches are killed
-	# with OS_REASON_CODESIGNING.
-	-launchctl unload ~/Library/LaunchAgents/com.goback.daemon.plist 2>/dev/null
+	# Stop the daemon BEFORE overwriting the binary so Apple Silicon
+	# in-kernel code-signing state stays valid.
+	-launchctl bootout "gui/$$(id -u)/com.goback.daemon" 2>/dev/null
 	cp $(BINARY) /usr/local/bin/
+	@mkdir -p "$(DAEMON_APP)/Contents/MacOS"
+	cp $(BINARY) "$(DAEMON_APP)/Contents/MacOS/GobackDaemon"
 	@if security find-identity -v -p codesigning 2>/dev/null | grep -q "$(SIGN_IDENTITY)"; then \
 		codesign --force --sign "$(SIGN_IDENTITY)" --identifier com.msjurset.goback --options runtime /usr/local/bin/$(BINARY); \
+		codesign --force --deep --sign "$(SIGN_IDENTITY)" --options runtime "$(DAEMON_APP)"; \
 	else \
 		codesign --force --sign - /usr/local/bin/$(BINARY); \
+		codesign --force --deep --sign - "$(DAEMON_APP)"; \
 	fi
-	launchctl load ~/Library/LaunchAgents/com.goback.daemon.plist
+	launchctl bootstrap "gui/$$(id -u)" ~/Library/LaunchAgents/com.goback.daemon.plist
 
 install-man:
 	install -d /usr/local/share/man/man1
