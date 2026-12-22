@@ -1,6 +1,7 @@
 VERSION ?= dev
 LDFLAGS := -ldflags "-X main.version=$(VERSION)"
 BINARY := goback
+SIGN_IDENTITY ?= Developer ID Application: Mark Sjurseth (RR3C36U9G4)
 
 build:
 	go build $(LDFLAGS) -o $(BINARY) ./cmd/goback
@@ -34,7 +35,11 @@ deploy: build install-man install-completion
 	# with OS_REASON_CODESIGNING.
 	-launchctl unload ~/Library/LaunchAgents/com.goback.daemon.plist 2>/dev/null
 	cp $(BINARY) /usr/local/bin/
-	codesign --force --sign - /usr/local/bin/$(BINARY)
+	@if security find-identity -v -p codesigning 2>/dev/null | grep -q "$(SIGN_IDENTITY)"; then \
+		codesign --force --sign "$(SIGN_IDENTITY)" --identifier com.msjurset.goback --options runtime /usr/local/bin/$(BINARY); \
+	else \
+		codesign --force --sign - /usr/local/bin/$(BINARY); \
+	fi
 	launchctl load ~/Library/LaunchAgents/com.goback.daemon.plist
 
 install-man:
